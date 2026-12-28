@@ -24,6 +24,17 @@ Java 25, Spring Boot 4.2, PostgreSQL, Docker, React, TypeScript, Tailwind CSS
 | [docs/spec.md](docs/spec.md) | Scope, data model, API and decisions |
 | [docs/design.md](docs/design.md) | Colours, type, components, screens and accessibility |
 
+## Run it locally
+
+You need Java 25 and Docker. Copy `.env.example` to `.env` and choose a password in it. Then:
+
+```bash
+docker compose up -d --wait
+cd api
+./mvnw spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+To run the API as the same Docker image that runs online: `docker compose --profile api up -d --build`
+
 ## How work flows
 
 Each ticket gets a branch and a pull request into `develop`. When it works on staging, `develop` goes into `main`, which is production.
