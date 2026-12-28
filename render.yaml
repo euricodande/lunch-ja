@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: lunch-ja-api-staging
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: develop
+    rootDir: api
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+
+  - type: web
+    name: lunch-ja-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: api
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
