@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.hibernate.validator.constraints.Range;
+import jakarta.validation.constraints.Size;
+
 @RestController
 @RequestMapping("/api")
 public class ProductController {
@@ -18,12 +21,13 @@ public class ProductController {
         this.productService = productService;
     }
 
+    // Example: /api/products?search=choc&category=drinks&page=0
     @GetMapping("/products")
     PageResponse<ProductResponse> findProducts(
-        @RequestParam(defaultValue = "") String search,
+        @RequestParam(defaultValue = "") @Size(max = 50, message = "Use at most 50 characters") String search,
         @RequestParam(defaultValue = "") String category,
-        @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "12") int size
+        @RequestParam(defaultValue = "0") @Range(min = 0, max = 1000, message = "Use 0 to 1000") int page,
+        @RequestParam(defaultValue = "12") @Range(min = 1, max = 50, message = "Use 1 to 50") int size
     ) {
         return productService.findProducts(search, category, page, size);
     }
