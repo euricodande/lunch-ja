@@ -60,7 +60,7 @@ public class ApiErrorsTest {
     @Test
     void unknownProductReturns404() throws Exception {
         mockMvc.perform(get("/api/products/sushi"))
-                .andExpect(status().isOk())
+                .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.detail").value("No product with slug sushi"));
     }
