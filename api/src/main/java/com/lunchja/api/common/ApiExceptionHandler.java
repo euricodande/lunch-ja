@@ -1,15 +1,22 @@
 package com.lunchja.api.common;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterValidationResult;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -30,36 +37,56 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
 	}
 
+	// Wrong email or password. We never say which one, so nobody can find out which emails exist
+	@ExceptionHandler(BadCredentialsException.class)
+	ProblemDetail handleWrongLogin(BadCredentialsException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Wrong email or password");
+	}
+
+	// No token, or a token that is expired or fake
+	@ExceptionHandler(AuthenticationException.class)
+	ProblemDetail handleNotLoggedIn(AuthenticationException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Please log in again");
+	}
+
 	// Anything we did not expect. The details go to our log, never to the visitor
 	@ExceptionHandler(Exception.class)
 	ProblemDetail handleUnexpected(Exception exception) {
 		log.error("Unexpected error", exception);
-		return ProblemDetail.forStatusAndDetail(
-				HttpStatus.INTERNAL_SERVER_ERROR,
-				"Something went wrong. Try again."
-		);
+		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Try again.");
 	}
 
-	// A value breaks a rule, such as ?size=500
+	// A field in the JSON body breaks a rule, such as an empty password
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(
+		MethodArgumentNotValidException exception,
+		HttpHeaders headers,
+		HttpStatusCode status,
+		WebRequest request
+	) {
+		List<FieldProblem> problems = new ArrayList<>();
+		for (FieldError error : exception.getFieldErrors()) {
+			problems.add(new FieldProblem(error.getField(), error.getDefaultMessage()));
+		}
+		return badRequest(exception, problems, headers, request);
+	}
+
+	// A value in the address breaks a rule, such as ?size=500
 	@Override
 	protected ResponseEntity<Object> handleHandlerMethodValidationException(
-			HandlerMethodValidationException exception,
-			HttpHeaders headers,
-			HttpStatusCode status,
-			WebRequest request
+		HandlerMethodValidationException exception,
+		HttpHeaders headers,
+		HttpStatusCode status,
+		WebRequest request
 	) {
-		// One parameter can break several rules, so flatMap joins all mistakes into one list
-		List<FieldProblem> problems = exception.getParameterValidationResults()
-			.stream()
-			.flatMap(result -> result.getResolvableErrors()
-				.stream()
-				.map(error -> new FieldProblem(
-					result.getMethodParameter()
-						.getParameterName(),
-					error.getDefaultMessage())
-				)
-			)
-			.toList();
+		List<FieldProblem> problems = new ArrayList<>();
+		// Go through each wrong parameter, then through each rule it breaks
+		for (ParameterValidationResult result : exception.getParameterValidationResults()) {
+			String field = result.getMethodParameter().getParameterName();
+			for (MessageSourceResolvable error : result.getResolvableErrors()) {
+				problems.add(new FieldProblem(field, error.getDefaultMessage()));
+			}
+		}
 		return badRequest(exception, problems, headers, request);
 	}
 
@@ -72,10 +99,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		WebRequest request
 	) {
 		List<FieldProblem> problems = List.of(
-			new FieldProblem(
-				exception.getPropertyName(),
-				"This value is not valid"
-			)
+			new FieldProblem(exception.getPropertyName(),
+			"This value is not valid")
 		);
 		return badRequest(exception, problems, headers, request);
 	}
@@ -86,10 +111,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		HttpHeaders headers,
 		WebRequest request
 	) {
-		ProblemDetail body = ProblemDetail.forStatusAndDetail(
-			HttpStatus.BAD_REQUEST,
-		"Check the marked fields"
-		);
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Check the marked fields");
 		body.setProperty("errors", problems);
 		return handleExceptionInternal(exception, body, headers, HttpStatus.BAD_REQUEST, request);
 	}
